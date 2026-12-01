@@ -36,13 +36,22 @@
     .remove:hover { background: #edf4f0; }
     :focus-visible { outline: 2px solid #235fcb; outline-offset: 2px; }
     .error { color: #9d2429; margin-top: .75rem; }
-    .list-heading, li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+    .list-heading, .site-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
     ul { margin: .75rem 0 0; padding: 0; list-style: none; }
-    li { border-top: 1px solid #dfe7e2; padding: .65rem 0; }
+    li { border-top: 1px solid #dfe7e2; padding: .85rem 0; }
     li:last-child { padding-bottom: 0; }
     .site-url { overflow-wrap: anywhere; font: .9rem/1.5 ui-monospace, monospace; }
-    .count, .empty { color: #48605a; }
+    .count, .empty, .metrics { color: #48605a; }
     .empty { margin-top: .75rem; }
+    .metrics { display: flex; flex-wrap: wrap; gap: .35rem .75rem; margin-top: .5rem; font-size: .875rem; }
+    .status { font-weight: 750; }
+    .status.up { color: #18463d; }
+    .status.slow, .stale { color: #785000; }
+    .status.down, .failure { color: #9d2429; }
+    .failure { margin-top: .35rem; font-size: .875rem; }
+    details { margin-top: .5rem; color: #18463d; font-size: .875rem; }
+    summary { width: fit-content; cursor: pointer; padding: .2rem 0; font-weight: 650; }
+    .chart { position: relative; height: 13rem; margin-top: .5rem; }
   </style>
 </head>
 <body>
@@ -71,11 +80,37 @@
         <ul>
           {% for site in sites %}
             <li>
-              <span class="site-url">{{ site.url }}</span>
-              <form method="post" action="/sites/{{ site.id }}/remove">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <button class="remove" type="submit" aria-label="Remove {{ site.url }}">Remove</button>
-              </form>
+              <div class="site-heading">
+                <span class="site-url">{{ site.url }}</span>
+                <form method="post" action="/sites/{{ site.id }}/remove">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button class="remove" type="submit" aria-label="Remove {{ site.url }}">Remove</button>
+                </form>
+              </div>
+              <p class="metrics">
+                <strong class="status {{ site.status|lower }}">{{ site.status }}</strong>
+                {% if site.stale %}<span class="stale">Stale</span>{% endif %}
+                {% if site.checked_at %}
+                  <span>Last checked <time datetime="{{ site.checked_at.isoformat() }}">{{ site.checked_at.strftime('%d %b %Y, %H:%M:%S UTC') }}</time></span>
+                {% else %}
+                  <span>Waiting for the first check</span>
+                {% endif %}
+                <span>24h uptime {{ site.uptime or '—' }}</span>
+              </p>
+              {% if site.reason %}<p class="failure">{{ site.reason }}</p>{% endif %}
+              <details>
+                <summary>Response time</summary>
+                {% if site.points %}
+                  {% if not site.has_success %}<p class="empty">No successful checks in the last 24 hours.</p>{% endif %}
+                  <div class="chart">
+                    <canvas role="img" aria-label="Response time in milliseconds over the last 24 hours for {{ site.url }}"
+                            data-points='{{ site.points|tojson }}'>Response time in milliseconds</canvas>
+                  </div>
+                  <p class="empty chart-error" hidden>Chart unavailable.</p>
+                {% else %}
+                  <p class="empty">No checks in the last 24 hours.</p>
+                {% endif %}
+              </details>
             </li>
           {% endfor %}
         </ul>
@@ -84,5 +119,66 @@
       {% endif %}
     </section>
   </main>
+  {% if sites|selectattr('points')|first %}
+    <script defer nonce="{{ chart_nonce }}" src="https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js"
+            integrity="sha384-Emf5ZVIUiarAdhkgtqK+5/Z5qIvM6QoVrS+qAVtfyZVuD5lIHrac0me485+Antp0"
+            crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script nonce="{{ chart_nonce }}">
+      document.addEventListener('DOMContentLoaded', () => {
+        const tickTime = new Intl.DateTimeFormat(undefined, {
+          hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC',
+        });
+        const fullTime = new Intl.DateTimeFormat(undefined, {
+          dateStyle: 'medium', timeStyle: 'medium', timeZone: 'UTC',
+        });
+
+        for (const canvas of document.querySelectorAll('canvas[data-points]')) {
+          const details = canvas.closest('details');
+          function drawChart() {
+            if (!details.open) return;
+            details.removeEventListener('toggle', drawChart);
+            if (typeof Chart === 'undefined') {
+              canvas.parentElement.hidden = true;
+              details.querySelector('.chart-error').hidden = false;
+              return;
+            }
+            const points = JSON.parse(canvas.dataset.points);
+            const latestTime = points.at(-1).x;
+            const quarterHour = 15 * 60 * 1000;
+            new Chart(canvas, {
+              type: 'line',
+              data: { datasets: [{
+                label: 'Response time', data: points,
+                borderColor: '#18463d', backgroundColor: '#18463d', spanGaps: false,
+              }] },
+              options: {
+                animation: false, maintainAspectRatio: false,
+                scales: {
+                  x: {
+                    type: 'linear', title: { display: true, text: 'Check time (UTC)' },
+                    suggestedMin: latestTime - quarterHour, suggestedMax: latestTime + quarterHour,
+                    ticks: { callback: value => tickTime.format(value), maxTicksLimit: 5 },
+                  },
+                  y: {
+                    beginAtZero: true, title: { display: true, text: 'Response time (ms)' },
+                    ticks: { precision: 0 },
+                  },
+                },
+                plugins: {
+                  legend: { display: false },
+                  tooltip: { callbacks: {
+                    title: items => `${fullTime.format(items[0].parsed.x)} UTC`,
+                    label: item => `${item.parsed.y} ms`,
+                  } },
+                },
+              },
+            });
+          }
+          details.addEventListener('toggle', drawChart);
+          drawChart();
+        }
+      });
+    </script>
+  {% endif %}
 </body>
 </html>

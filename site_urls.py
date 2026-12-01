@@ -26,7 +26,7 @@ def require_public_address(address: IPv4Address | IPv6Address) -> None:
         raise InvalidSiteURL(PUBLIC_HOST_ERROR)
 
 
-def public_host(host: str) -> str:
+def normalize_public_host(host: str) -> str:
     try:
         address = ip_address(host)
     except ValueError:
@@ -48,7 +48,10 @@ def public_host(host: str) -> str:
         raise InvalidSiteURL(PUBLIC_HOST_ERROR)
     if hostname.rsplit(".", 1)[1].isdigit():
         raise InvalidSiteURL(URL_ERROR)
+    return hostname
 
+
+def verify_public_dns(hostname: str) -> None:
     resolution_error = "The host could not be resolved. Check the URL and try again."
     try:
         # Resolve the fully qualified name without applying local DNS search suffixes.
@@ -59,10 +62,9 @@ def public_host(host: str) -> str:
         raise InvalidSiteURL(resolution_error)
     for record in records:
         require_public_address(ip_address(record[4][0]))
-    return hostname
 
 
-def public_site_url(value: str) -> str:
+def normalize_site_url(value: str) -> str:
     value = value.strip(" ")
     if (
         not value
@@ -90,7 +92,7 @@ def public_site_url(value: str) -> str:
     ):
         raise InvalidSiteURL(URL_ERROR)
 
-    host = public_host(parts.hostname)
+    host = normalize_public_host(parts.hostname)
     default_port = 80 if parts.scheme == "http" else 443
     authority = f"{host}:{port}" if port is not None and port != default_port else host
     path = quote(parts.path or "/", safe="/%:@!$&'()*+,;=")
@@ -98,4 +100,14 @@ def public_site_url(value: str) -> str:
     url = urlunsplit((parts.scheme, authority, path, query, ""))
     if len(url) > MAX_URL_LENGTH:
         raise InvalidSiteURL(URL_ERROR)
+    return url
+
+
+def public_site_url(value: str) -> str:
+    url = normalize_site_url(value)
+    hostname = urlsplit(url).hostname
+    try:
+        ip_address(hostname)
+    except ValueError:
+        verify_public_dns(hostname)
     return url
