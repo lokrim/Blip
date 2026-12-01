@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sites · Blip</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 100%/1.5 system-ui, sans-serif;
+      color: #172a28;
+      background: #f5f7f4;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(100% - 2rem, 42rem); margin: 2.5rem auto; }
+    h1 { font-size: 2.25rem; letter-spacing: -.05em; margin: 0 0 1.5rem; }
+    h2 { font-size: 1.125rem; margin: 0; }
+    p { margin: 0; }
+    .brand { font-weight: 750; color: #345b52; margin-bottom: .5rem; }
+    .panel {
+      margin-bottom: 1rem;
+      border: 1px solid #cbd5cf;
+      border-radius: .75rem;
+      background: #fff;
+      padding: 1rem;
+    }
+    label { display: block; margin-bottom: .5rem; font-weight: 650; }
+    .form-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+    input, button { font: inherit; border-radius: .4rem; min-height: 2.75rem; }
+    input { flex: 1 1 15rem; width: 100%; padding: .5rem .65rem; border: 1px solid #6d817a; }
+    button { cursor: pointer; padding: .45rem .8rem; font-weight: 650; border: 1px solid #18463d; }
+    .add { background: #18463d; color: #fff; }
+    .add:hover { background: #12372f; }
+    .remove { background: #fff; color: #18463d; }
+    .remove:hover { background: #edf4f0; }
+    :focus-visible { outline: 2px solid #235fcb; outline-offset: 2px; }
+    .error { color: #9d2429; margin-top: .75rem; }
+    .list-heading, li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+    ul { margin: .75rem 0 0; padding: 0; list-style: none; }
+    li { border-top: 1px solid #dfe7e2; padding: .65rem 0; }
+    li:last-child { padding-bottom: 0; }
+    .site-url { overflow-wrap: anywhere; font: .9rem/1.5 ui-monospace, monospace; }
+    .count, .empty { color: #48605a; }
+    .empty { margin-top: .75rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="brand">Blip</p>
+    <h1>Sites</h1>
+
+    <form class="panel" method="post" action="/sites">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="site-url">Site URL</label>
+      <div class="form-row">
+        <input id="site-url" name="url" type="url" placeholder="https://example.com"
+               value="{{ url }}" required maxlength="{{ max_url_length }}" spellcheck="false"
+               {% if error %}aria-invalid="true" aria-describedby="add-error"{% endif %}>
+        <button class="add" type="submit">Add site</button>
+      </div>
+      {% if error %}<p id="add-error" class="error" role="alert">{{ error }}</p>{% endif %}
+    </form>
+
+    <section class="panel" aria-labelledby="saved-sites">
+      <div class="list-heading">
+        <h2 id="saved-sites">Saved sites</h2>
+        <p class="count">{{ sites|length }} of {{ site_limit }}</p>
+      </div>
+      {% if sites %}
+        <ul>
+          {% for site in sites %}
+            <li>
+              <span class="site-url">{{ site.url }}</span>
+              <form method="post" action="/sites/{{ site.id }}/remove">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="remove" type="submit" aria-label="Remove {{ site.url }}">Remove</button>
+              </form>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="empty">No sites saved yet.</p>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>
