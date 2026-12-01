@@ -91,7 +91,7 @@
                 <strong class="status {{ site.status|lower }}">{{ site.status }}</strong>
                 {% if site.stale %}<span class="stale">Stale</span>{% endif %}
                 {% if site.checked_at %}
-                  <span>Last checked <time datetime="{{ site.checked_at.isoformat() }}">{{ site.checked_at.strftime('%d %b %Y, %H:%M:%S UTC') }}</time></span>
+                  <span>Last checked <time datetime="{{ site.checked_at.isoformat() }}">{{ site.checked_at.strftime('%d %b %Y, %H:%M:%S IST') }}</time></span>
                 {% else %}
                   <span>Waiting for the first check</span>
                 {% endif %}
@@ -125,11 +125,12 @@
             crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script nonce="{{ chart_nonce }}">
       document.addEventListener('DOMContentLoaded', () => {
+        const timeZone = {{ display_time_zone|tojson }};
         const tickTime = new Intl.DateTimeFormat(undefined, {
-          hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC',
+          hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone,
         });
         const fullTime = new Intl.DateTimeFormat(undefined, {
-          dateStyle: 'medium', timeStyle: 'medium', timeZone: 'UTC',
+          dateStyle: 'medium', timeStyle: 'medium', hourCycle: 'h23', timeZone,
         });
 
         for (const canvas of document.querySelectorAll('canvas[data-points]')) {
@@ -155,7 +156,7 @@
                 animation: false, maintainAspectRatio: false,
                 scales: {
                   x: {
-                    type: 'linear', title: { display: true, text: 'Check time (UTC)' },
+                    type: 'linear', title: { display: true, text: 'Check time (IST)' },
                     suggestedMin: latestTime - quarterHour, suggestedMax: latestTime + quarterHour,
                     ticks: { callback: value => tickTime.format(value), maxTicksLimit: 5 },
                   },
@@ -167,7 +168,7 @@
                 plugins: {
                   legend: { display: false },
                   tooltip: { callbacks: {
-                    title: items => `${fullTime.format(items[0].parsed.x)} UTC`,
+                    title: items => `${fullTime.format(items[0].parsed.x)} IST`,
                     label: item => `${item.parsed.y} ms`,
                   } },
                 },

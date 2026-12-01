@@ -1,7 +1,9 @@
-from datetime import UTC, timedelta
+from datetime import timedelta
 from itertools import groupby
 from operator import itemgetter
+from zoneinfo import ZoneInfo
 
+DISPLAY_TIME_ZONE = ZoneInfo("Asia/Kolkata")
 UPTIME_WINDOW = timedelta(hours=24)
 STALE_AFTER = timedelta(minutes=45)
 CHECK_INTERVAL = timedelta(minutes=15)
@@ -58,7 +60,9 @@ def dashboard_sites(store, now):
                 "id": site_id,
                 "url": latest["url"],
                 "status": latest["status"] or "Pending",
-                "checked_at": checked_at.astimezone(UTC) if checked_at else None,
+                "checked_at": checked_at.astimezone(DISPLAY_TIME_ZONE)
+                if checked_at
+                else None,
                 "stale": checked_at is not None and now - checked_at >= STALE_AFTER,
                 "uptime": f"{100 * successes / len(recent):.2f}%" if recent else None,
                 "reason": reason,

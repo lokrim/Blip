@@ -13,7 +13,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 
-from dashboard import dashboard_sites
+from dashboard import DISPLAY_TIME_ZONE, dashboard_sites
 from site_urls import MAX_URL_LENGTH, InvalidSiteURL, public_site_url
 from sites import SITE_LIMIT, DuplicateSite, SiteLimitReached, SiteStore
 
@@ -48,6 +48,7 @@ def dashboard_response(
         name="dashboard.html",
         context={
             "sites": dashboard_sites(request.app.state.sites, datetime.now(UTC)),
+            "display_time_zone": DISPLAY_TIME_ZONE.key,
             "chart_nonce": request.state.chart_nonce,
             "site_limit": SITE_LIMIT,
             "max_url_length": MAX_URL_LENGTH,

@@ -388,7 +388,10 @@ def test_dashboard_uses_recent_completed_checks_and_displays_gaps(
     assert 'class="status down">DOWN' in response.text
     assert 'class="status up">UP' in response.text
     assert response.text.count('class="stale">Stale') == 2
-    assert 'datetime="2026-12-01T11:15:00+00:00"' in response.text
+    assert 'datetime="2026-12-01T16:45:00+05:30"' in response.text
+    assert "01 Dec 2026, 16:45:00 IST" in response.text
+    assert 'const timeZone = "Asia/Kolkata";' in response.text
+    assert "Check time (IST)" in response.text
     assert "TLS certificate validation failed" in response.text
     assert "24h uptime 66.67%" in response.text
     assert response.text.count("24h uptime —") == 2

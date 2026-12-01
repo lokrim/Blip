@@ -45,7 +45,9 @@ python -m pytest -q
 
 On the public GitHub repository, add `BLIP_APP_URL` (the production HTTPS origin) and `CRON_SECRET` (the same value as in Vercel) under **Settings → Secrets and variables → Actions**. Once the workflow is on the default branch, **Actions → Check sites → Run workflow** triggers an immediate check. The schedule runs at minutes 7, 22, 37, and 52 of each hour. A GitHub re-run reuses the original run ID. Use **Run workflow** to collect a new sample. [GitHub Actions variables](https://docs.github.com/en/actions/reference/workflows-and-actions/variables#default-environment-variables)
 
-Successful checks taking less than 2 seconds are UP. At 2 seconds or longer they are SLOW. A failure is retried once after 2 seconds and becomes DOWN if the retry fails. The dashboard calculates uptime from completed checks in the last 24 hours. The chart leaves gaps at DOWN results and when 30 minutes or more elapse between observations.
+Each scheduled trigger creates a new run in the Actions list. Use the **Event** filter to select **Schedule**. Scheduled runs can start late or be skipped when GitHub Actions is busy. [GitHub schedule behavior](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+
+Successful checks taking less than 2 seconds are UP. At 2 seconds or longer they are SLOW. A failure is retried once after 2 seconds and becomes DOWN if the retry fails. The dashboard shows timestamps in India Standard Time (IST) and calculates uptime from completed checks in the last 24 hours. The chart leaves gaps at DOWN results and when 30 minutes or more elapse between observations.
 
 ### Switch to Vercel Schedules
 
@@ -66,3 +68,38 @@ Successful checks taking less than 2 seconds are UP. At 2 seconds or longer they
 
 3. In the Vercel project's **Schedules** tab, select **Run Schedule** for `blip-checks`. Confirm the dashboard shows a new timestamp.
 4. To switch back, disable `blip-checks` in Vercel and wait for any active run to finish. Re-enable **Check sites** in GitHub Actions.
+
+## Manual test run
+
+Add these public test endpoints for a short smoke test, then remove them.
+
+| URL | Expected result |
+| --- | --- |
+| `https://httpbingo.org/status/204` | UP if it responds in under 2 seconds |
+| `https://httpbingo.org/delay/3` | SLOW if it responds after 3 seconds within the 5-second timeout |
+| `https://httpbingo.org/status/503` | DOWN with HTTP 503 after one retry |
+| `https://expired.badssl.com/` | DOWN with `TLS certificate validation failed` |
+
+[HTTPBingo endpoints](https://httpbingo.org/) · [BadSSL test cases](https://badssl.com/)
+
+1. In **Actions → Check sites**, click **Run workflow**. Refresh Blip after the run finishes. Check the status and timestamp for each row, then open **Response time** on the healthy and slow rows to see their latency points.
+2. Leave the dashboard closed and wait for an Actions run with event `schedule`. Open Blip after it finishes and confirm the timestamps advanced. Keep a single scheduler active during this check.
+3. To check **Stale** immediately, point the local app's `DATABASE_URL` at a disposable Postgres database. Add the HTTPBingo 204 URL and trigger a check with the local curl command above. Run this SQL in that database, then reload the local dashboard. The last status and timestamp should still appear alongside **Stale**.
+
+   ```sql
+   UPDATE site_checks
+   SET checked_at = now() - interval '46 minutes'
+   WHERE site_id = (SELECT id FROM sites WHERE url = 'https://httpbingo.org/status/204');
+   ```
+
+4. Follow [Switch to Vercel Schedules](#switch-to-vercel-schedules) to test the fallback and restore GitHub Actions.
+5. With the expired BadSSL row still present, query its latest result in the app database using the Neon SQL Editor. Expect `DOWN`, `certificate`, `failed`, and `NULL` for the HTTP status.
+
+   ```sql
+   SELECT c.status, c.error_category, c.retry_outcome, c.http_status
+   FROM site_checks AS c
+   JOIN sites AS s ON s.id = c.site_id
+   WHERE s.url = 'https://expired.badssl.com/'
+   ORDER BY c.checked_at DESC
+   LIMIT 1;
+   ```
