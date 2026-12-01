@@ -1,0 +1,32 @@
+# Local planning and agent setup
+/AGENTS.md
+/.agents/
+/docs/agents/
+/docs/plan/
+/skills-lock.json
+
+# Environment and deployment
+.env
+.env.*
+!.env.example
+.vercel/
+
+# Python environments, bytecode, and build output
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+/dist/
+
+# Test, coverage, and lint output
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# macOS
+.DS_Store
