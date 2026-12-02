@@ -14,6 +14,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 
 from dashboard import DISPLAY_TIME_ZONE, dashboard_sites
+from explanations import explain_failure
 from site_urls import MAX_URL_LENGTH, InvalidSiteURL, public_site_url
 from sites import SITE_LIMIT, DuplicateSite, SiteLimitReached, SiteStore
 
@@ -39,15 +40,25 @@ def require_owner(
     )
 
 
+def load_dashboard_sites(request: Request) -> list:
+    return dashboard_sites(request.app.state.sites, datetime.now(UTC))
+
+
 def dashboard_response(
-    request: Request, *, error: str = "", url: str = "", status_code: int = 200
+    request: Request,
+    *,
+    error: str = "",
+    url: str = "",
+    status_code: int = 200,
+    sites: list | None = None,
+    notice: str = "",
 ) -> HTMLResponse:
     request.state.chart_nonce = secrets.token_urlsafe(18)
     return templates.TemplateResponse(
         request=request,
         name="dashboard.html",
         context={
-            "sites": dashboard_sites(request.app.state.sites, datetime.now(UTC)),
+            "sites": load_dashboard_sites(request) if sites is None else sites,
             "display_time_zone": DISPLAY_TIME_ZONE.key,
             "chart_nonce": request.state.chart_nonce,
             "site_limit": SITE_LIMIT,
@@ -55,6 +66,7 @@ def dashboard_response(
             "csrf_token": request.app.state.csrf_token,
             "error": error,
             "url": url,
+            "notice": notice,
         },
         status_code=status_code,
     )
@@ -96,6 +108,30 @@ def remove_site(
     return RedirectResponse("/", status_code=303)
 
 
+@router.post("/sites/{site_id:int}/explain", response_class=HTMLResponse)
+async def explain_site(
+    request: Request,
+    site_id: int,
+    run_id: Annotated[str, Form()] = "",
+    csrf_token: Annotated[str, Form()] = "",
+) -> HTMLResponse:
+    verify_form_token(request, csrf_token)
+    sites = await run_in_threadpool(load_dashboard_sites, request)
+    site = next((site for site in sites if site["id"] == site_id), None)
+    if site is None or not site["failure"] or site["run_id"] != run_id:
+        return dashboard_response(
+            request,
+            sites=sites,
+            notice="That failure is no longer the latest result. Review the current status.",
+            status_code=409,
+        )
+
+    site["explanation"] = await explain_failure(
+        request.app.state.gemini_api_key, **site["failure"]
+    )
+    return dashboard_response(request, sites=sites)
+
+
 async def cron(request: Request):
     scheme, _, token = request.headers.get("authorization", "").partition(" ")
     secret = request.app.state.cron_secret
@@ -135,6 +171,7 @@ def create_app() -> FastAPI:
             raise RuntimeError("OWNER_PASSWORD must be a non-empty ASCII password.")
         app.state.owner_password = password
         app.state.cron_secret = os.environ.get("CRON_SECRET", "").encode()
+        app.state.gemini_api_key = os.environ.get("GEMINI_API_KEY", "").strip()
         app.state.csrf_token = hmac.digest(
             password, b"Blip dashboard forms", "sha256"
         ).hex()

@@ -61,8 +61,9 @@ class SiteStore:
         with self.connect() as connection:
             return connection.execute(
                 """
-                SELECT sites.id, sites.url, history.checked_at, history.status,
-                       history.latency_ms, history.http_status, history.error_category
+                SELECT sites.id, sites.url, history.run_id, history.checked_at,
+                       history.status, history.latency_ms, history.http_status,
+                       history.error_category, history.retry_outcome
                 FROM sites
                 LEFT JOIN LATERAL (
                     SELECT * FROM site_checks

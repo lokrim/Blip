@@ -32,8 +32,8 @@
     button { cursor: pointer; padding: .45rem .8rem; font-weight: 650; border: 1px solid #18463d; }
     .add { background: #18463d; color: #fff; }
     .add:hover { background: #12372f; }
-    .remove { background: #fff; color: #18463d; }
-    .remove:hover { background: #edf4f0; }
+    .secondary { background: #fff; color: #18463d; }
+    .secondary:hover { background: #edf4f0; }
     :focus-visible { outline: 2px solid #235fcb; outline-offset: 2px; }
     .error { color: #9d2429; margin-top: .75rem; }
     .list-heading, .site-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
@@ -49,6 +49,8 @@
     .status.slow, .stale { color: #785000; }
     .status.down, .failure { color: #9d2429; }
     .failure { margin-top: .35rem; font-size: .875rem; }
+    .explain-form, .explanation { margin-top: .5rem; }
+    .explanation { font-size: .875rem; overflow-wrap: anywhere; }
     details { margin-top: .5rem; color: #18463d; font-size: .875rem; }
     summary { width: fit-content; cursor: pointer; padding: .2rem 0; font-weight: 650; }
     .chart { position: relative; height: 13rem; margin-top: .5rem; }
@@ -76,15 +78,16 @@
         <h2 id="saved-sites">Saved sites</h2>
         <p class="count">{{ sites|length }} of {{ site_limit }}</p>
       </div>
+      {% if notice %}<p class="error" role="alert">{{ notice }}</p>{% endif %}
       {% if sites %}
         <ul>
           {% for site in sites %}
-            <li>
+            <li id="site-{{ site.id }}">
               <div class="site-heading">
                 <span class="site-url">{{ site.url }}</span>
                 <form method="post" action="/sites/{{ site.id }}/remove">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                  <button class="remove" type="submit" aria-label="Remove {{ site.url }}">Remove</button>
+                  <button class="secondary" type="submit" aria-label="Remove {{ site.url }}">Remove</button>
                 </form>
               </div>
               <p class="metrics">
@@ -97,7 +100,19 @@
                 {% endif %}
                 <span>24h uptime {{ site.uptime or '—' }}</span>
               </p>
-              {% if site.reason %}<p class="failure">{{ site.reason }}</p>{% endif %}
+              {% if site.failure %}
+                <p class="failure">{{ site.reason }} · {{ site.failure.latency_ms }} ms · Retry {{ site.failure.retry_outcome }}</p>
+                <form class="explain-form" method="post" action="/sites/{{ site.id }}/explain#site-{{ site.id }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="run_id" value="{{ site.run_id }}">
+                  <button class="secondary" type="submit" aria-label="Explain failure for {{ site.url }}">Explain</button>
+                </form>
+                {% if site.explanation %}
+                  <p class="explanation"><strong>Possible explanation from Gemini.</strong> {{ site.explanation }}</p>
+                {% elif site.explanation is defined %}
+                  <p class="explanation">Gemini is unavailable. The recorded failure is shown above.</p>
+                {% endif %}
+              {% endif %}
               <details>
                 <summary>Response time</summary>
                 {% if site.points %}
