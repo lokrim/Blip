@@ -279,9 +279,19 @@ def test_dns_destinations_rechecked_before_connect(
     assert lookups == ["probe.example.com.", "probe.example.com."]
 
 
-@pytest.mark.parametrize("certificate", ["valid", "expired", "mismatched"])
-def test_real_tls_validates_expiry_and_hostname(
-    monkeypatch, tmp_path, retry_delays, certificate
+@pytest.mark.parametrize(
+    ("certificate", "headers"),
+    [
+        pytest.param("valid", {}, id="valid_certificate"),
+        pytest.param("expired", {}, id="expired_certificate"),
+        pytest.param("mismatched", {}, id="mismatched_hostname"),
+        pytest.param(
+            "valid", {"X-Test-Header": "a" * 13_419}, id="large_response_header"
+        ),
+    ],
+)
+def test_https_probe_against_local_server(
+    monkeypatch, tmp_path, retry_delays, certificate, headers
 ):
     ca = trustme.CA()
     path = tmp_path / "ca.pem"
@@ -297,7 +307,7 @@ def test_real_tls_validates_expiry_and_hostname(
 
     async def handler(request):
         http_hosts.append(request.host)
-        return web.Response(status=204)
+        return web.Response(status=204, headers=headers)
 
     async def resolve(self, host, port, family):
         assert host == "probe.example.com."

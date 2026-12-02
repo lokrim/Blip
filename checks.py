@@ -17,6 +17,7 @@ RETRY_DELAY_SECONDS = 2
 SLOW_THRESHOLD_MS = 2000
 MAX_CONCURRENT_CHECKS = 3
 MAX_REDIRECTS = 5
+MAX_RESPONSE_HEADER_BYTES = 16 * 1024
 REDIRECT_STATUSES = {301, 302, 303, 307, 308}
 
 
@@ -53,6 +54,7 @@ def probe_session():
         cookie_jar=aiohttp.DummyCookieJar(),
         trust_env=False,
         auto_decompress=False,
+        max_field_size=MAX_RESPONSE_HEADER_BYTES,
         middlewares=(send_once,),
     )
 
