@@ -10,7 +10,9 @@ Blip stores checks in Postgres, serves the private dashboard through FastAPI, an
 | [`.github/workflows/check-sites.yml`](../.github/workflows/check-sites.yml) | Adds the manual **Check sites** workflow. It uses repository secrets to call the deployed endpoint and sends a stable ID for each workflow run. |
 | [`.gitignore`](../.gitignore) | Keeps developer-local files, environment values, and generated files out of Git. |
 | [`.python-version`](../.python-version) | Records Python 3.12 for local tooling. |
-| [`README.md`](../README.md) | Covers local setup, tests, deployment, scheduling, Gemini, the demo, and submission. |
+| [`README.md`](../README.md) | Introduces the app, explains the dashboard, and shows how to run it locally. |
+| [`docs/OPERATIONS.md`](OPERATIONS.md) | Covers local checks, Gemini setup, tests, deployment, scheduling, and smoke tests. |
+| [`docs/DEMO.md`](DEMO.md) | Walks through adding a site, inspecting the results, and explaining an outage. |
 | [`main.py`](../main.py) | Starts FastAPI, reads environment variables, and defines the dashboard, site management, explanation, and cron routes. It checks the owner password, form token, and scheduler bearer token at the corresponding entry points. |
 | [`site_urls.py`](../site_urls.py) | Normalizes HTTP(S) URLs, rejects embedded credentials and local targets, and checks that hostnames resolve to public IP addresses. |
 | [`checks.py`](../checks.py) | Probes public destinations with verified TLS and timeouts, including after redirects. It retries once and converts the final attempt into UP, SLOW, or DOWN. |
@@ -37,5 +39,19 @@ Blip stores checks in Postgres, serves the private dashboard through FastAPI, an
 ## From Explain to Gemini
 
 1. On a DOWN row, the Explain form posts its site and run ID to `main.py`. The route checks owner auth and the form token, then matches the request to the current DOWN result read from Postgres. If a newer run has appeared, Blip asks the owner to review the current status.
-2. `explanations.py` sends the recorded symptoms to Gemini 3.1 Flash-Lite in one HTTPS request. The API key authenticates that server-side call. The POST response uses the same dashboard snapshot to keep the explanation beside the result it describes.
+2. `explanations.py` sends the recorded symptoms to Gemini 3.5 Flash-Lite in one HTTPS request. The API key authenticates that server-side call. The POST response uses the same dashboard snapshot to keep the explanation beside the result it describes.
 3. `templates/dashboard.html` displays the response as a possible explanation. If Gemini is unavailable, the template shows an availability message beside the recorded details. Loading the dashboard again reads the check history from Postgres.
+
+## Design choices
+
+- One FastAPI function serves the Jinja dashboard and receives scheduler deliveries. Server-rendered forms keep sign-in and site management independent of the chart JavaScript.
+- Postgres stores sites, runs, and samples across deploys. Saving the run ID with the samples lets Vercel or GitHub safely redeliver a run.
+- The checker validates public destinations and TLS, then records the final attempt after one retry. The dashboard uses those observations for status and uptime. Gemini runs only on demand so scheduled monitoring stays independent of its service and quota.
+
+Blip checks from one deployment region, so latency and failures reflect that region’s view.
+
+## AI tools and next improvements
+
+Codex helped implement the explanation flow, write the mocked Gemini tests, and verify the setup and walkthrough. Gemini supplies the dashboard's on-demand failure explanations.
+
+Next, I'd add consecutive-failure alerts and let the owner inspect earlier failures and their recorded details. That would make recurring problems easier to spot and investigate.
