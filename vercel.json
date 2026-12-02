@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "blip-checks": {
+      "schedule": "7,22,37,52 * * * *",
+      "timezone": "Asia/Kolkata",
+      "path": "/api/cron",
+      "requestMethod": "POST"
+    }
+  }
+}
