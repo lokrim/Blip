@@ -2,12 +2,20 @@
 
 Blip monitors up to five public HTTP(S) websites from a private dashboard. Each site shows its latest status, uptime over the last 24 hours, and a response-time chart. When a check fails, you can ask Gemini for a plain-language explanation.
 
+## Sign in
+
+Open the [hosted dashboard](https://blip-gray.vercel.app) and use these credentials.
+
+| Field | Value |
+| --- | --- |
+| Username | `owner` |
+| Password | 265cf7aa22588304f6ce8a2c78072fd4e9cf12f7eaaa85e1 |
+
 ## Use Blip
 
-1. Open the [hosted dashboard](https://blip-gray.vercel.app) and sign in as `owner` with your dashboard password.
-2. Paste a public URL into **Site URL** and select **Add site**.
-3. Open **Response time** on a saved site to see its recorded latency. Hover over a point to see its time and response in milliseconds.
-4. Select **Remove** to stop monitoring a site and delete its check history.
+1. Paste a public URL into **Site URL** and select **Add site**.
+2. Open **Response time** on a saved site to see its recorded latency. Hover over a point to see its time and response in milliseconds.
+3. Select **Remove** to stop monitoring a site and delete its check history.
 
 ## How to read the results
 
@@ -33,7 +41,7 @@ Select **Explain** on a DOWN row. Blip sends Gemini 3.5 Flash-Lite the error cat
 
 You’ll need Python 3.12 and a PostgreSQL database such as `blip`. Blip creates its tables when it starts. [Neon connection setup](https://neon.com/docs/connect/connect-from-any-app)
 
-From the repo root, copy [`.env.example`](.env.example) to `.env` with `cp .env.example .env`. Set `DATABASE_URL` to your database connection string. Set `OWNER_PASSWORD` and `CRON_SECRET` to two different values generated with `openssl rand -hex 24`. To enable AI explanations, [configure Gemini](docs/OPERATIONS.md#enable-gemini-explanations).
+From the repo root, copy [`.env.example`](.env.example) to `.env` with `cp .env.example .env`. Set `DATABASE_URL` to your database connection string. Choose an `OWNER_PASSWORD` and generate a separate `CRON_SECRET` with `openssl rand -hex 24`. To enable AI explanations, [configure Gemini](docs/OPERATIONS.md#enable-gemini-explanations).
 
 ```sh
 python3.12 -m venv .venv
@@ -45,7 +53,9 @@ set +a
 python -m uvicorn main:app
 ```
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000), sign in as `owner`, and add a site. [Run a local check](docs/OPERATIONS.md#run-a-check-locally) to collect the first sample.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Use `owner` as the username and the value of `OWNER_PASSWORD` as the password. For example, set `OWNER_PASSWORD='blip-local-demo'` in `.env` before starting Blip to sign in with the password `blip-local-demo`.
+
+Add a site and [run a local check](docs/OPERATIONS.md#run-a-check-locally) to collect the first sample.
 
 ## More documentation
 
